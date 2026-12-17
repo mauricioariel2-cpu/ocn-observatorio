@@ -149,6 +149,9 @@ export default function MapaCaidas({ comunas, paises, vista, nuevos, tri, todas 
         ⚡ Cortes de luz <b>{luz.length}</b>
       </button>
     )}
+    {vista === 'chile' && puntos.length > 0 && (
+      <p className="leyenda-chile" role="note">El número de cada círculo es cuántas personas reportaron fallas ahí en las últimas 3 horas. Verde: normal · amarillo: posible falla · rojo: confirmada.</p>
+    )}
     {vista !== 'chile' && (
       <div className="leyenda-mundo" role="note">
         <span><i style={{ background: COLOR_ESTADO.normal }} />Normal</span>

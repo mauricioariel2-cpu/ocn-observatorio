@@ -15,7 +15,8 @@ import { cargarCortesLuz } from './lib/luz'
 import { indiceLuz } from './lib/causa'
 import { slugEmpresa } from './lib/ficha'
 import { PAISES, REGIONES_CL, VISTAS_PAIS } from './lib/geo'
-import { cargarReportes, cargarVecinos, coincidencias, contarSimilares, escucharNuevos, estadoNacional, mezclar, puntosComuna, puntosPais, resumirVecinos, semaforoRegiones, triangular } from './lib/datos'
+import { estadoEmpresas, resumenChile } from './lib/estadoEmpresas'
+import { cargarReportes, cargarVecinos, coincidencias, contarSimilares, escucharNuevos, estadoNacional, mezclar, puntosComuna, puntosPais, resumirVecinos, triangular } from './lib/datos'
 
 const CENTROS = Object.fromEntries(REGIONES_CL.map(([n, la, lo]) => [n, [la, lo]]))
 
@@ -115,10 +116,7 @@ export default function App() {
   const tri = useMemo(() => triangular(todas), [todas])
   const idxLuz = useMemo(() => indiceLuz(luz.comunas, entorno), [luz, entorno])
 
-  const semaforo = useMemo(() => semaforoRegiones(comunas, REGIONES_CL, tri), [comunas, tri])
-  const enRojo = semaforo.filter((r) => r.gravedad === 'falla_masiva').length
-  const enAmarillo = semaforo.filter((r) => r.gravedad === 'posibles_problemas').length
-  const reportesChile = paises.find((p) => p.pais === 'CL')?.total ?? 0
+  const resumen = useMemo(() => resumenChile(estadoEmpresas(todas)), [todas])
   const ir = (v) => {
     setVista(v)
     if (v !== 'chile' && v !== 'mundo') setPanelAbierto(false)
@@ -160,11 +158,9 @@ export default function App() {
 
       {enMapa && vista === 'chile' && (
         <div className="ahora" role="status" aria-label="Ahora en Chile">
-          <span className={`kpi-chip ${enRojo ? 'rojo' : enAmarillo ? 'amarillo' : 'verde'}`}>
-            <i aria-hidden />
-            {enRojo ? <><b>{enRojo}</b> en rojo</> : enAmarillo ? <><b>{enAmarillo}</b> en amarillo</> : <>Todo Chile en verde</>}
+          <span className={`kpi-chip kpi-resumen ${resumen.color}`}>
+            <i aria-hidden /><b>{resumen.texto}</b>
           </span>
-          <span className="kpi-chip"><b>{reportesChile.toLocaleString('es-CL')}</b> reportes · 3 h</span>
           <button className="kpi-chip kpi-emergencia" onClick={() => ir('emergencia')}>🆘 Emergencia</button>
           {luz.hora && (
             <button className="kpi-chip electrico" onClick={() => ir('luz')}>
@@ -229,12 +225,6 @@ export default function App() {
         </Suspense>
       )}
 
-      {!chatAbierto && (
-        <button className="fab-reportar" onClick={() => setChatAbierto(true)} aria-label="Reportar una falla">
-          <span className="fab-pulso" aria-hidden />
-          <span className="fab-txt"><b>¿Se te cayó?</b> Repórtalo en 10 segundos</span>
-        </button>
-      )}
       <ChatOCN contar={contar} abierto={chatAbierto} setAbierto={setChatAbierto} verMapa={() => ir('chile')} verPrivacidad={() => ir('privacidad')} />
 
       <nav className="tabbar" aria-label="Secciones">
@@ -242,9 +232,8 @@ export default function App() {
           <button key={v} className={vista === v || (v === 'mundo' && ['ar', 'pe', 'br'].includes(vista)) ? 'activo' : ''} onClick={() => ir(v)}><Icono n={ic} />{t}</button>
         ))}
         <button className="tab-reportar" onClick={() => setChatAbierto(true)}><span aria-hidden><Icono n="mas" /></span>Reportar</button>
-        {NAV.slice(2).map(([v, t, ic]) => (
-          <button key={v} className={vista === v ? 'activo' : ''} onClick={() => ir(v)}><Icono n={ic} />{t}</button>
-        ))}
+        <button className={vista === 'tendencias' ? 'activo' : ''} onClick={() => ir('tendencias')}><Icono n="tendencias" />Tendencias</button>
+        <button className={`tab-emergencia ${vista === 'emergencia' ? 'activo' : ''}`} onClick={() => ir('emergencia')}><span className="tab-sos" aria-hidden>SOS</span>Emergencia</button>
       </nav>
 
       <ReportarFalla abierto={reporte.abierto} regionInicial={reporte.region}

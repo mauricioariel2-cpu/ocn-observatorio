@@ -2,7 +2,7 @@ const ETIQUETA = { falla_masiva: 'Falla masiva', posibles_problemas: 'Posibles p
 
 import { FUENTES_TOTALES, semaforoRegiones } from '../lib/datos'
 import { REGIONES_CL } from '../lib/geo'
-import { TEXTO_ESTADO_EMPRESA, estadoEmpresas } from '../lib/estadoEmpresas'
+import { TEXTO_ESTADO_EMPRESA, estadoEmpresas, resumenChile, detalleSimple } from '../lib/estadoEmpresas'
 import TvPagada from './TvPagada'
 import { FUENTE_CONEXIONES, REGLA_SEMAFORO_COMUNA, semaforoComunas } from '../lib/conexiones'
 import { ICONO_CAUSA, alcance, causaDeEmpresa, indiceLuz } from '../lib/causa'
@@ -19,39 +19,42 @@ const nombres = (set) => [...set].map((f) => FUENTE[f] ?? f).join(' + ')
 export default function PanelNacional({ comunas, paises, nacional, tri, todas = [], vecinos = [], idxLuz = indiceLuz([]), abrirFicha, actualizado, error, abierto, alternar }) {
   const totalChile = paises.find((p) => p.pais === 'CL')?.total ?? 0
   const verif = [...tri.values()].filter((e) => e.pais === 'CL').sort((a, b) => b.fuentes.size - a.fuentes.size)
+  const cards = tarjetas(todas)
+  const resumen = resumenChile(cards)
   return (
     <aside className="panel" aria-label="Resumen de caídas">
       <button className="asa" onClick={alternar} aria-expanded={abierto}>
         <span className="asa-raya" aria-hidden />
-        <span><b>{totalChile}</b> reportes en Chile · últimas 3 h</span>
+        <span className={`asa-resumen ${resumen.color}`}><i aria-hidden /><b>{resumen.texto}</b><small>{totalChile} reportes en las últimas 3 h · toca para ver compañías</small></span>
         <span className="asa-flecha" aria-hidden>{abierto ? '▾' : '▴'}</span>
       </button>
 
       <div className="panel-cuerpo">
         {error && <p className="error">No pude leer los datos: {error}</p>}
 
-        <h2>Estado por compañía</h2>
+        <p className={`resumen-chile ${resumen.color}`} role="status"><i aria-hidden />{resumen.texto}</p>
+        <h2>¿Cómo está tu compañía?</h2>
         {!actualizado && !error ? <p className="vacio">Cargando…</p> : (
           <div className="tarjetas-empresas">
-            {tarjetas(todas).map((e) => (
+            {cards.map((e) => (
               <button key={e.clave} className={`tarjeta-empresa ${e.estado}`} onClick={() => abrirFicha?.(e.empresa)}
                 aria-label={`${e.empresa}: ${TEXTO_ESTADO_EMPRESA[e.estado]}. Ver ficha`}>
                 <span className="te-nombre">{e.empresa}</span>
                 <span className="te-estado"><i aria-hidden />{TEXTO_ESTADO_EMPRESA[e.estado]}</span>
-                <small>{e.conDatos === 0 ? 'Ninguna fuente informó en la última hora'
-                  : e.estado === 'aislados' ? `${e.vecinos} ${e.vecinos === 1 ? 'persona reportó' : 'personas reportaron'} en OCN; ninguna otra fuente lo confirma`
-                  : e.conFalla.length ? `${e.conFalla.length} de ${e.conDatos} fuentes ven falla: ${nombres(new Set(e.conFalla))}`
-                  : `${e.conDatos} ${e.conDatos === 1 ? 'fuente' : 'fuentes'} con datos, ninguna ve falla`}</small>
+                <small>{detalleSimple(e)}</small>
                 {e.clientesTexto && <small>{e.clientesTexto}</small>}
               </button>
             ))}
           </div>
         )}
-        <p className="pie">Caída confirmada: 2 o más fuentes independientes ven falla en la última hora. Con problemas: 1 sola fuente. Operativa: hay datos y ninguna fuente ve falla. Sin datos: no podemos decir que esté bien. Clientes: SUBTEL, junio de 2026 (internet fijo; en DIRECTV, TV pagada).</p>
+        <p className="pie">Toca una compañía para ver desde cuándo falla, dónde y cómo reclamar. Caída confirmada (roja) significa que al menos 2 fuentes distintas ven la falla en la última hora.</p>
+
+        <details className="detalle-panel">
+        <summary>Ver detalle: TV pagada, regiones, comunas y fuentes</summary>
 
         <TvPagada vecinos={vecinos} abrirFicha={abrirFicha} />
 
-        <h2>Verificación cruzada</h2>
+        <h2>Qué fuentes ven cada falla</h2>
         {verif.length === 0 && <p className="vacio">Ninguna fuente reporta fallas en la última hora.</p>}
         <ul className="lista">
           {verif.map((e) => (
@@ -125,8 +128,11 @@ export default function PanelNacional({ comunas, paises, nacional, tri, todas = 
           </>
         )}
 
+        <p className="pie">Clientes por compañía: SUBTEL, junio de 2026 (internet fijo; en DIRECTV, TV pagada).</p>
+        </details>
+
         <p className="leyenda">
-          <i className="falla_masiva" /> Rojo: falla masiva <i className="posibles_problemas" /> Amarillo: posibles problemas <i className="region-ok" /> Verde: normal o reportes aislados <i className="sin-confirmar" /> Sin confirmar
+          <i className="falla_masiva" /> Rojo: caída confirmada <i className="posibles_problemas" /> Amarillo: posible falla <i className="region-ok" /> Verde: normal
         </p>
         <p className="pie">
           Actualizado {actualizado ? actualizado.toLocaleTimeString('es-CL') : '…'} · Fuentes: Geoblackout, FallaCL, vecinos en OCN, IODA (© Georgia Tech Research Corporation), <a href="https://atlas.ripe.net" target="_blank" rel="noreferrer">RIPE Atlas</a> (RIPE NCC), <a href="https://radar.cloudflare.com" target="_blank" rel="noreferrer">Cloudflare Radar</a> (CC BY-NC 4.0), <a href="https://blackoutmap.net" target="_blank" rel="noreferrer">Blackout Map</a> (CC BY-NC 4.0), cortes de luz de la SEC, clima de Open-Meteo, sismos del USGS y clientes de SUBTEL

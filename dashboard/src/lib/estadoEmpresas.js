@@ -39,3 +39,23 @@ export function estadoEmpresas(filas, ahora = Date.now()) {
     return { clave, empresa: e.empresa, estado, conFalla, conDatos, vecinos, ultima: ultima || null, clientes: clientesEmpresa(clave, [], true) }
   }).sort((a, b) => ORDEN[b.estado] - ORDEN[a.estado] || b.conFalla.length - a.conFalla.length || (b.clientes?.n ?? 0) - (a.clientes?.n ?? 0))
 }
+
+// Una sola frase para la primera vista: "¿está fallando algo ahora?". Usa las mismas reglas que las tarjetas.
+const lista = (xs) => xs.length <= 2 ? xs.join(' y ') : `${xs.slice(0, -1).join(', ')} y ${xs.at(-1)}`
+export function resumenChile(estados) {
+  const caidas = estados.filter((e) => e.estado === 'caida').map((e) => e.empresa)
+  const problemas = estados.filter((e) => e.estado === 'problemas').map((e) => e.empresa)
+  if (caidas.length) return { color: 'rojo', texto: `${lista(caidas)}: caída confirmada` }
+  if (problemas.length) return { color: 'amarillo', texto: `${lista(problemas)}: posible falla, sin confirmar` }
+  if (estados.some((e) => e.estado === 'operativa')) return { color: 'verde', texto: 'Chile: sin caídas confirmadas' }
+  return { color: 'gris', texto: 'Esperando datos…' }
+}
+
+// Explicación corta de cada tarjeta, sin palabras técnicas.
+export function detalleSimple(e) {
+  if (e.estado === 'caida') return `Lo confirman ${e.conFalla.length} fuentes distintas`
+  if (e.estado === 'problemas') return 'Una fuente ve fallas; falta que otra lo confirme'
+  if (e.estado === 'aislados') return `${e.vecinos} ${e.vecinos === 1 ? 'persona reportó' : 'personas reportaron'} aquí; nadie más lo confirma aún`
+  if (e.estado === 'operativa') return 'Sin fallas en la última hora'
+  return 'Sin información en la última hora'
+}
